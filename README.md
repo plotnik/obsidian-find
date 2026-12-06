@@ -30,4 +30,3 @@ Preview the next update with `curl -X POST http://localhost:8000/index/estimate`
 
 Start the same Uvicorn application and connect your MCP client using **Streamable HTTP** at `http://127.0.0.1:8000/mcp`. The server exposes one tool, `search`, which accepts `question` and an optional positive `n` and returns ranked chunks with source paths and positions.
 
-Use the REST endpoints `POST /index/estimate` and `POST /index/update` to estimate costs and build or refresh the index.
