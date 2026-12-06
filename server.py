@@ -277,8 +277,8 @@ class SearchRequest(BaseModel):
 # Sharing the index with MCP clients
 # ----------------------------------
 #
-# The HTTP routes and MCP tools use one service so both interfaces see the
-# same published generation and coordinate updates through the same lock.
+# The MCP search tool reads the generation published by the REST update
+# route. Both interfaces share one index service.
 # Tool calls run blocking vault and provider operations in a worker thread.
 # The parent application owns the MCP transport lifespan. Mounting the
 # transport after the REST routes leaves its native /mcp path available.
@@ -295,16 +295,6 @@ def create_app(settings=None, root=None):
         """Search indexed Markdown chunks and return their source paths and positions."""
         request = SearchRequest(question=question, n=n)
         return await run_in_threadpool(search_notes, request)
-
-    @mcp.tool()
-    async def index_estimate() -> dict:
-        """Estimate changes and embedding cost for the next index update."""
-        return await run_in_threadpool(service.estimate)
-
-    @mcp.tool()
-    async def index_update() -> dict:
-        """Update the local index. Chroma may incur embedding charges for changed notes."""
-        return await run_in_threadpool(service.update)
 
     transport = mcp.streamable_http_app(stateless_http=True, json_response=True)
 

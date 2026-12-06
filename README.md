@@ -28,12 +28,6 @@ Preview the next update with `curl -X POST http://localhost:8000/index/estimate`
 
 ## MCP clients
 
-Start the same Uvicorn application and connect your MCP client using **Streamable HTTP** at `http://127.0.0.1:8000/mcp`. The client can discover three tools:
+Start the same Uvicorn application and connect your MCP client using **Streamable HTTP** at `http://127.0.0.1:8000/mcp`. The server exposes one tool, `search`, which accepts `question` and an optional positive `n` and returns ranked chunks with source paths and positions.
 
-| Tool | Arguments | Result |
-| --- | --- | --- |
-| `index_estimate` | None | Pending note changes and estimated embedding cost |
-| `index_update` | None | Counts of added, modified, and deleted notes |
-| `search` | `question`, optional positive `n` | Ranked chunks with source paths and positions |
-
-Both interfaces share the configured vault, backend, and index. Build the first index with `index_update` before calling `search`.
+Use the REST endpoints `POST /index/estimate` and `POST /index/update` to estimate costs and build or refresh the index.
