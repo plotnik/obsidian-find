@@ -1,5 +1,7 @@
-# Two ways to rank a passage
-# ==========================
+# Backends
+# ========
+#
+# *Two ways to rank a passage*
 #
 # Both stores accept a note path and its ordered chunks. Each builds a named
 # generation and returns ranked passages with source paths and positions. The

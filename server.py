@@ -1,5 +1,7 @@
-# Searching a Markdown vault
-# ==========================
+# Server
+# ======
+#
+# *Searching a Markdown vault*
 #
 # The chat client retrieves passages from a published index. A scan of the
 # vault determines which passages need indexing and supplies the same chunk
@@ -10,6 +12,7 @@
 import hashlib
 import json
 import logging
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from threading import Lock
@@ -18,6 +21,8 @@ from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException
 from langchain_text_splitters import RecursiveCharacterTextSplitter
+from mcp.server import MCPServer
+from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field, SecretStr, StringConstraints, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -27,7 +32,7 @@ from backends import ChromaStore, TantivyStore
 # Configuration
 # -------------
 #
-# Environment variables override the local .env file. Chunk size and overlap
+# Environment variables override the local ``.env`` file. Chunk size and overlap
 # determine passage boundaries. Keeping overlap smaller than the chunk size
 # lets consecutive passages share context while advancing through the note.
 #
@@ -269,12 +274,49 @@ class SearchRequest(BaseModel):
     n: int | None = Field(None, gt=0)
 
 
+# Sharing the index with MCP clients
+# ----------------------------------
+#
+# The HTTP routes and MCP tools use one service so both interfaces see the
+# same published generation and coordinate updates through the same lock.
+# Tool calls run blocking vault and provider operations in a worker thread.
+# The parent application owns the MCP transport lifespan. Mounting the
+# transport after the REST routes leaves its native /mcp path available.
+#
+# ::
+
 def create_app(settings=None, root=None):
     service = IndexService(settings or Settings(), root or Path.cwd())
-    api = FastAPI(title="Obsidian Find")
+    mcp = MCPServer("Obsidian Find")
+
+    @mcp.tool()
+    async def search(question: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)],
+                     n: Annotated[int, Field(gt=0)] | None = None) -> dict:
+        """Search indexed Markdown chunks and return their source paths and positions."""
+        request = SearchRequest(question=question, n=n)
+        return await run_in_threadpool(search_notes, request)
+
+    @mcp.tool()
+    async def index_estimate() -> dict:
+        """Estimate changes and embedding cost for the next index update."""
+        return await run_in_threadpool(service.estimate)
+
+    @mcp.tool()
+    async def index_update() -> dict:
+        """Update the local index. Chroma may incur embedding charges for changed notes."""
+        return await run_in_threadpool(service.update)
+
+    transport = mcp.streamable_http_app(stateless_http=True, json_response=True)
+
+    @asynccontextmanager
+    async def lifespan(app):
+        async with mcp.session_manager.run():
+            yield
+
+    api = FastAPI(title="Obsidian Find", lifespan=lifespan)
 
     @api.post("/search")
-    def search(request: SearchRequest):
+    def search_notes(request: SearchRequest):
         return {"chunks": service.search(request.question, request.n)}
 
     @api.post("/index/estimate")
@@ -285,4 +327,5 @@ def create_app(settings=None, root=None):
     def update():
         return service.update()
 
+    api.mount("/", transport)
     return api

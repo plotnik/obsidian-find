@@ -25,3 +25,15 @@ Tantivy runs locally. For semantic search set `SEARCH_BACKEND=chroma`, choose `E
 Run the integration tests with `pip install pytest httpx` followed by `python -m pytest`.
 
 Preview the next update with `curl -X POST http://localhost:8000/index/estimate`. For Chroma, set `OPENAI_USD_PER_MILLION_TOKENS` or `GEMINI_USD_PER_MILLION_TOKENS` to your model's input rate. The response includes changed-note counts, chunks to embed, estimated tokens, and estimated USD. The estimate counts overlapping text in each chunk and assumes four UTF-8 bytes per token, rounded up per chunk. Accuracy varies with language and Markdown content. The estimate uses local files without sending embedding requests. Tantivy, unchanged notes, and deletions incur zero embedding cost.
+
+## MCP clients
+
+Start the same Uvicorn application and connect your MCP client using **Streamable HTTP** at `http://127.0.0.1:8000/mcp`. The client can discover three tools:
+
+| Tool | Arguments | Result |
+| --- | --- | --- |
+| `index_estimate` | None | Pending note changes and estimated embedding cost |
+| `index_update` | None | Counts of added, modified, and deleted notes |
+| `search` | `question`, optional positive `n` | Ranked chunks with source paths and positions |
+
+Both interfaces share the configured vault, backend, and index. Build the first index with `index_update` before calling `search`.
