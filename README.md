@@ -1,6 +1,6 @@
 # Obsidian Find
 
-> [Source](_build/html/index.html)
+> [Source](https://plotnik.github.io/obsidian-find/)
 
 Run from the server code directory. Set `VAULT_PATH` to an existing vault directory in the environment or in `.env`. Relative paths are resolved from the server working directory. Environment variables override the file.
 
