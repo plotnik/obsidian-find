@@ -23,7 +23,7 @@ data to the cost estimate.
   from langchain_text_splitters import RecursiveCharacterTextSplitter
   from mcp.server import MCPServer
   from starlette.concurrency import run_in_threadpool
-  from pydantic import BaseModel, Field, SecretStr, StringConstraints, model_validator
+  from pydantic import BaseModel, Field, SecretStr, StringConstraints, field_validator, model_validator
   from pydantic_settings import BaseSettings, SettingsConfigDict
 
   from backends import ChromaStore, TantivyStore
@@ -48,10 +48,17 @@ lets consecutive passages share context while advancing through the note.
       gemini_api_key: SecretStr | None = None
       openai_usd_per_million_tokens: float | None = Field(None, ge=0, allow_inf_nan=False)
       gemini_usd_per_million_tokens: float | None = Field(None, ge=0, allow_inf_nan=False)
-      vault_path: Path | None = None
+      vault_path: Path
       top_k: int = Field(5, gt=0)
       chunk_size: int = Field(1000, gt=0)
       chunk_overlap: int = Field(200, ge=0)
+
+      @field_validator("vault_path", mode="before")
+      @classmethod
+      def require_vault_path(cls, value):
+          if isinstance(value, str) and not value.strip():
+              raise ValueError("VAULT_PATH must name a directory")
+          return value
 
       @model_validator(mode="after")
       def check_overlap(self):
@@ -113,12 +120,15 @@ The manifest names the generation available to readers.
   class IndexService:
       def __init__(self, settings, root):
           self.settings = settings
-          self.root = root
-          folder = root / "vectors" / settings.search_backend
+          self.vault_path = (root / settings.vault_path.expanduser()).resolve()
+          self.check_vault()
+          suffix = "tantivy"
           if settings.search_backend == "chroma":
-              provider = settings.embedding_provider
-              model = getattr(settings, f"{provider}_model")
-              folder = folder / provider / hashlib.sha256(model.encode()).hexdigest()
+              suffix = {"openai": "openai", "gemini": "google"}[settings.embedding_provider]
+          folder = self.vault_path.parent / "vectors" / f"{self.vault_path.name}.{suffix}"
+          if settings.search_backend == "chroma":
+              model = getattr(settings, f"{settings.embedding_provider}_model")
+              folder = folder / hashlib.sha256(model.encode()).hexdigest()
               self.store = ChromaStore(folder, make_embeddings(settings))
           else:
               self.store = TantivyStore(folder)
@@ -126,23 +136,9 @@ The manifest names the generation available to readers.
           self.update_lock = Lock()
           self.reader_lock = Lock()
 
-Selecting the vault
--------------------
-
-Sorting immediate subdirectories makes discovery repeatable when several
-names end in “ Book”. The configured vault path provides a fallback. Once
-the service selects a vault, it uses relative paths to identify notes.
-
-::
-
-      def vault(self):
-          for path in sorted(self.root.iterdir()):
-              if path.name.endswith(" Book") and path.is_dir():
-                  return path.resolve()
-          fallback = self.settings.vault_path
-          if fallback and (self.root / fallback.expanduser()).is_dir():
-              return (self.root / fallback.expanduser()).resolve()
-          raise HTTPException(503, 'No vault found. Set VAULT_PATH or add a directory ending in " Book".')
+      def check_vault(self):
+          if not self.vault_path.is_dir():
+              raise ValueError(f"VAULT_PATH must name an existing directory: {self.vault_path}")
 
       def state(self):
           if self.manifest.exists():
@@ -166,7 +162,8 @@ splitting that note. A rename appears as one deletion and one addition.
 ::
 
       def scan(self):
-          vault = self.vault()
+          self.check_vault()
+          vault = self.vault_path
           config = [str(vault), self.settings.chunk_size, self.settings.chunk_overlap]
           state = self.state()
           previous = state.get("generation")

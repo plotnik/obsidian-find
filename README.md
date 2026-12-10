@@ -1,5 +1,7 @@
 # Obsidian Find
 
+> [Source](_build/html/index.html)
+
 Run from the server code directory. Set `VAULT_PATH` to an existing vault directory in the environment or in `.env`. Relative paths are resolved from the server working directory. Environment variables override the file.
 
 Indexes are stored beside the vault in `vectors/<vault name>.tantivy`, `vectors/<vault name>.openai`, or `vectors/<vault name>.google`. Chroma keeps each embedding model in its own subdirectory.

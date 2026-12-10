@@ -3,4 +3,4 @@
 vectors/
 __pycache__/
 .pytest_cache/
-_build/
+_build/doctrees
