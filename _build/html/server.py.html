@@ -36,9 +36,8 @@
   <section id="server">
 <h1>Server<a class="headerlink" href="#server" title="Link to this heading">¶</a></h1>
 <p><em>Searching a Markdown vault</em></p>
-<p>The chat client retrieves passages from a published index. A scan of the
-vault determines which passages need indexing and supplies the same chunk
-data to the cost estimate.</p>
+<p>Creates <a class="reference external" href="https://github.com/quickwit-oss/tantivy">Tantivy</a> index from the folder with markdown files.</p>
+<p>As an option, can use embeddings from OpenAI or Google.</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">hashlib</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
@@ -61,9 +60,8 @@ data to the cost estimate.</p>
 </div>
 <section id="configuration">
 <h2>Configuration<a class="headerlink" href="#configuration" title="Link to this heading">¶</a></h2>
-<p>Environment variables override the local <code class="docutils literal notranslate"><span class="pre">.env</span></code> file. Chunk size and overlap
-determine passage boundaries. Keeping overlap smaller than the chunk size
-lets consecutive passages share context while advancing through the note.</p>
+<p>Choose a search backend (Tantivy or Chroma) and configure the chunk size and overlap. These settings determine passage boundaries: a smaller overlap than the chunk size lets consecutive passages share context while still advancing through the note.</p>
+<p>Environment variables take precedence over values in the local <code class="docutils literal notranslate"><span class="pre">.env</span></code> file.</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">Settings</span><span class="p">(</span><span class="n">BaseSettings</span><span class="p">):</span>
     <span class="n">model_config</span> <span class="o">=</span> <span class="n">SettingsConfigDict</span><span class="p">(</span><span class="n">env_file</span><span class="o">=</span><span class="s2">".env"</span><span class="p">,</span> <span class="n">extra</span><span class="o">=</span><span class="s2">"ignore"</span><span class="p">)</span>
     <span class="n">search_backend</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"tantivy"</span><span class="p">,</span> <span class="s2">"chroma"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"tantivy"</span>

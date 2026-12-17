@@ -3,9 +3,11 @@ Server
 
 *Searching a Markdown vault*
 
-The chat client retrieves passages from a published index. A scan of the
-vault determines which passages need indexing and supplies the same chunk
-data to the cost estimate.
+Creates Tantivy_ index from the folder with markdown files.
+
+.. _Tantivy: https://github.com/quickwit-oss/tantivy
+
+As an option, can use embeddings from OpenAI or Google.
 
 ::
 
@@ -32,9 +34,9 @@ data to the cost estimate.
 Configuration
 -------------
 
-Environment variables override the local ``.env`` file. Chunk size and overlap
-determine passage boundaries. Keeping overlap smaller than the chunk size
-lets consecutive passages share context while advancing through the note.
+Choose a search backend (Tantivy or Chroma) and configure the chunk size and overlap. These settings determine passage boundaries: a smaller overlap than the chunk size lets consecutive passages share context while still advancing through the note.
+
+Environment variables take precedence over values in the local ``.env`` file.
 
 ::
 
